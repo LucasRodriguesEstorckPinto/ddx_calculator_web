@@ -1,11 +1,9 @@
-"use client";
-
-import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { Header } from "@/components/layout/header";
 import { About } from "@/components/sections/about";
-import { DocsResources } from "@/components/sections/docs-resources";
-import { Features } from "@/components/sections/features";
+import { Example } from "@/components/sections/example";
 import { Hero } from "@/components/sections/hero";
+import { Operations } from "@/components/sections/operations";
 
 export default function Home() {
   return (
@@ -13,8 +11,8 @@ export default function Home() {
       <Header />
       <main>
         <Hero />
-        <Features />
-        <DocsResources />
+        <Operations />
+        <Example />
         <About />
       </main>
       <Footer />

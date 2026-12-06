@@ -1,104 +1,100 @@
 "use client";
 
-import {
-  BookOpen,
-  Code2,
-  Cpu,
-  GraduationCap,
-} from "lucide-react";
+import { useRef } from "react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { InlineMath } from "react-katex";
+import "katex/dist/katex.min.css";
 
+import { SurfaceScene } from "@/components/three/surface-scene";
 import { Reveal } from "@/components/ui/reveal";
-import { SectionBadge } from "@/components/ui/section-badge";
-import { TechCard } from "@/components/ui/tech-card";
+import { SectionLabel } from "@/components/ui/section-label";
+import { PORTFOLIO_URL, REPO_URL } from "@/lib/site";
 
-const techItems = [
-  {
-    icon: Code2,
-    title: "SymPy",
-    description:
-      "Motor de cálculo simbólico para derivadas, integrais e limites exatos.",
-    tone: "green" as const,
-  },
-  {
-    icon: Cpu,
-    title: "NumPy",
-    description:
-      "Computação numérica de alta performance para visualizações e cálculos rápidos.",
-    tone: "purple" as const,
-  },
-  {
-    icon: BookOpen,
-    title: "Algoritmos de Engenharia",
-    description:
-      "Métodos numéricos otimizados baseados em literatura acadêmica.",
-    tone: "green" as const,
-  },
+const stack = [
+  { layer: "Cálculo", tools: "Python, SymPy, NumPy" },
+  { layer: "API", tools: "FastAPI, workers isolados" },
+  { layer: "Interface", tools: "Next.js, Plotly, KaTeX, three.js" },
 ];
 
 export function About() {
-  return (
-    <section id="about" className="relative py-28">
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute left-[16%] top-24 h-[260px] w-[260px] rounded-full bg-[#005EB8]/10 blur-[120px]" />
-        <div className="absolute right-[12%] top-20 h-[280px] w-[280px] rounded-full bg-[#005EB8]/8 blur-[120px]" />
-      </div>
+  const sectionRef = useRef<HTMLElement>(null);
 
-      <div className="container-ddx grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-        <div>
+  return (
+    <section ref={sectionRef} id="sobre" className="scroll-mt-16 py-24 md:py-32">
+      <div className="container-ddx grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-6">
           <Reveal>
-            <SectionBadge color="green">SOBRE O DDX</SectionBadge>
+            <SectionLabel index="03">Sobre</SectionLabel>
+            <h2 className="mt-5 max-w-lg text-3xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-4xl">
+              Começou como um projeto da faculdade.
+            </h2>
+            <div className="mt-6 max-w-lg space-y-4 leading-7 text-zinc-400">
+              <p>
+                O DDX nasceu durante a graduação em Engenharia da Computação, da vontade de ter uma
+                ferramenta que mostrasse o caminho até a resposta, e não só o número final.
+              </p>
+              <p>
+                O código é aberto. Se encontrar um resultado errado ou sentir falta de alguma
+                operação, abra uma issue no repositório.
+              </p>
+            </div>
           </Reveal>
 
-          <Reveal delay={0.05}>
-            <h2 className="max-w-2xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Construído por <span className="text-[#005EB8]">Engenheiros</span>,
-              <br />
-              Para Engenheiros
-            </h2>
+          <Reveal delay={0.06}>
+            <dl className="mt-10 max-w-lg border-t border-white/[0.06] font-mono text-xs">
+              {stack.map((item) => (
+                <div key={item.layer} className="flex justify-between gap-6 border-b border-white/[0.06] py-3">
+                  <dt className="text-zinc-500">{item.layer}</dt>
+                  <dd className="text-right text-zinc-300">{item.tools}</dd>
+                </div>
+              ))}
+            </dl>
           </Reveal>
 
           <Reveal delay={0.1}>
-            <p className="mt-8 max-w-2xl text-base leading-8 text-zinc-400 sm:text-lg">
-              O DDX nasceu de uma necessidade real durante o curso de Engenharia
-              da Computação. Combinando o poder do cálculo simbólico do{" "}
-              <span className="text-[#005EB8]">SymPy</span> com a eficiência
-              numérica do <span className="text-[#005EB8]">NumPy</span>,
-              criamos uma ferramenta que simplifica problemas complexos de
-              Cálculo Interativo e Álgebra Linear.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.14}>
-            <p className="mt-6 max-w-2xl text-base leading-8 text-zinc-400 sm:text-lg">
-              Nossa missão é democratizar o aprendizado de matemática avançada,
-              oferecendo soluções passo-a-passo que ajudam estudantes a entender
-              não apenas o “como”, mas também o “porquê” por trás de cada operação.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.18}>
-            <div className="glass mt-10 inline-flex items-center gap-4 rounded-[24px] px-5 py-5">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#005EB8]/12 text-[#005EB8]">
-                <GraduationCap size={24} strokeWidth={2.2} />
-              </div>
-
-              <div>
-                <div className="text-sm text-zinc-500">Desenvolvido no</div>
-                <div className="mt-1 text-sm font-medium text-zinc-200">
-                  ambiente acadêmico e orientado por prática real
-                </div>
-              </div>
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Link
+                href="/app"
+                className="group inline-flex items-center gap-2 rounded-md bg-[#005EB8] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#0a6cd0]"
+              >
+                Abrir a calculadora
+                <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-zinc-400 transition-colors hover:text-white"
+              >
+                Repositório
+                <ArrowUpRight size={15} />
+              </a>
+              <a
+                href={PORTFOLIO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-zinc-400 transition-colors hover:text-white"
+              >
+                Outros projetos
+                <ArrowUpRight size={15} />
+              </a>
             </div>
           </Reveal>
         </div>
 
-        <div className="space-y-5">
-          {techItems.map((item, index) => (
-            <Reveal key={item.title} delay={index * 0.06}>
-              <TechCard {...item} />
-            </Reveal>
-          ))}
-        </div>
+        <Reveal delay={0.08} className="lg:col-span-6">
+          <figure>
+            <div className="aspect-square w-full max-w-[560px] lg:ml-auto">
+              <SurfaceScene variant="saddle" eventSource={sectionRef} />
+            </div>
+            <figcaption className="mt-2 font-mono text-xs text-zinc-500 lg:text-right">
+              <span className="text-zinc-600">fig. 2</span>
+              <span className="mx-3 text-zinc-700">—</span>
+              <InlineMath math="z = \tfrac{1}{8}\,(x^2 - y^2)" />
+            </figcaption>
+          </figure>
+        </Reveal>
       </div>
     </section>
   );

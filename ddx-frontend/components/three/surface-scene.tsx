@@ -1,44 +1,41 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useMemo, useRef, type RefObject } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import "katex/dist/katex.min.css";
-import { InlineMath } from "react-katex";
 
-function WireSurface() {
+export type SurfaceVariant = "ripple" | "saddle";
+
+type SurfaceProps = {
+  variant: SurfaceVariant;
+};
+
+// z = 1.2 · sin(0.4·r − 1.5t), r = √(x² + y²)
+function RippleSurface() {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { mouse, viewport } = useThree();
-
-  const geometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(40, 20, 60, 40);
-    return geo;
-  }, []);
+  const geometry = useMemo(() => new THREE.PlaneGeometry(40, 20, 60, 40), []);
 
   useFrame((state) => {
-    if (!meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!mesh) return;
 
     const time = state.clock.elapsedTime;
-    const targetX = mouse.y * 0.2;
-    const targetY = mouse.x * 0.2;
+    const { pointer, viewport } = state;
 
-    meshRef.current.rotation.x = THREE.MathUtils.lerp(meshRef.current.rotation.x, -1.2 + targetX, 0.05);
-    meshRef.current.rotation.z = THREE.MathUtils.lerp(meshRef.current.rotation.z, -0.2 + targetY, 0.05);
-    meshRef.current.position.x = THREE.MathUtils.lerp(meshRef.current.position.x, mouse.x * viewport.width * 0.05, 0.04);
-    meshRef.current.position.y = THREE.MathUtils.lerp(meshRef.current.position.y, -2.5 + mouse.y * 0.3, 0.04);
-    meshRef.current.rotation.y = Math.sin(time * 0.1) * 0.05;
+    mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, -1.2 + pointer.y * 0.2, 0.05);
+    mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, -0.2 + pointer.x * 0.2, 0.05);
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, pointer.x * viewport.width * 0.05, 0.04);
+    mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, -2.5 + pointer.y * 0.3, 0.04);
+    mesh.rotation.y = Math.sin(time * 0.1) * 0.05;
 
-    const position = meshRef.current.geometry.attributes.position;
+    const position = mesh.geometry.attributes.position;
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
       const y = position.getY(i);
-      const distance = Math.sqrt(x * x + y * y);
-      const z = Math.sin(distance * 0.4 - time * 1.5) * 1.2;
-      position.setZ(i, z);
+      const r = Math.sqrt(x * x + y * y);
+      position.setZ(i, Math.sin(r * 0.4 - time * 1.5) * 1.2);
     }
-    
     position.needsUpdate = true;
-    meshRef.current.geometry.computeVertexNormals();
   });
 
   return (
@@ -48,36 +45,75 @@ function WireSurface() {
   );
 }
 
-export function SurfaceScene() {
+// z = (x² − y²) / 8
+function SaddleSurface() {
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  const geometry = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(8, 8, 28, 28);
+    const position = geo.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i);
+      const y = position.getY(i);
+      position.setZ(i, (x * x - y * y) / 8);
+    }
+    return geo;
+  }, []);
+
+  useFrame((state, delta) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    mesh.rotation.z += delta * 0.12;
+    mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, -1.05 + state.pointer.y * 0.15, 0.05);
+  });
+
   return (
-    <div 
-      className="relative h-full w-full overflow-hidden"
-      // A mágica acontece aqui: A máscara usa o canal Alpha para "apagar" as bordas reais do canvas
-      style={{ 
-        WebkitMaskImage: 'radial-gradient(ellipse 80% 50% at 50% 50%, black 20%, transparent 100%)',
-        maskImage: 'radial-gradient(ellipse 80% 50% at 50% 50%, black 20%, transparent 100%)'
-      }}
+    <mesh ref={meshRef} geometry={geometry} rotation={[-1.05, 0, 0]}>
+      <meshBasicMaterial color="#005EB8" wireframe transparent opacity={0.5} />
+    </mesh>
+  );
+}
+
+const CAMERAS: Record<SurfaceVariant, { position: [number, number, number]; fov: number }> = {
+  ripple: { position: [0, 2.6, 11], fov: 42 },
+  saddle: { position: [0, 1.2, 9], fov: 45 },
+};
+
+const MASKS: Record<SurfaceVariant, string> = {
+  ripple: "radial-gradient(ellipse 80% 55% at 50% 55%, black 20%, transparent 100%)",
+  saddle: "radial-gradient(circle at 50% 50%, black 35%, transparent 72%)",
+};
+
+type SurfaceSceneProps = {
+  variant?: SurfaceVariant;
+  /** Element that drives the pointer tilt, so content layered above the canvas still moves it. */
+  eventSource?: RefObject<HTMLElement | null>;
+  className?: string;
+};
+
+export function SurfaceScene({ variant = "ripple", eventSource, className }: SurfaceSceneProps) {
+  return (
+    <div
+      aria-hidden
+      className={className ?? "h-full w-full"}
+      style={{ WebkitMaskImage: MASKS[variant], maskImage: MASKS[variant] }}
     >
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 2.6, 11], fov: 42 }}
+        camera={CAMERAS[variant]}
         gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
         style={{ background: "transparent" }}
-        onCreated={({ gl }) => {
-          // Fundo estritamente 100% transparente, sem Fog bloqueando a visão
-          gl.setClearColor(0x000000, 0); 
-        }}
+        eventSource={eventSource as RefObject<HTMLElement> | undefined}
+        eventPrefix={eventSource ? "client" : undefined}
+        onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
       >
-        <ambientLight intensity={0.9} />
-        <WireSurface />
+        <Surface variant={variant} />
       </Canvas>
-
-      <div className="pointer-events-none absolute bottom-12 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/40 px-6 py-3 text-sm text-zinc-300 shadow-xl backdrop-blur-md">
-        <InlineMath math="T(\mathbf{v}) = A\mathbf{v}" />
-        <span className="text-zinc-600">•</span>
-        <span className="font-medium tracking-wide">Espaço Vetorial no</span>
-        <InlineMath math="\mathbb{R}^3" />
-      </div>
     </div>
   );
+}
+
+function Surface({ variant }: SurfaceProps) {
+  return variant === "saddle" ? <SaddleSurface /> : <RippleSurface />;
 }
