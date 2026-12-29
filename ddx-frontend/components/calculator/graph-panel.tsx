@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
-import { compile, derivative, evaluate } from "mathjs";
+import { compile, derivative, evaluate, type EvalFunction } from "mathjs";
 import type { Data, Layout } from "plotly.js";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
@@ -118,7 +118,7 @@ function buildFunctionSeries(
     };
   }
 
-  let compiledExpression: ReturnType<typeof compile>;
+  let compiledExpression: EvalFunction;
 
   try {
     compiledExpression = compile(normalizedExpression);
@@ -192,12 +192,11 @@ function parsePointString(point: string): ParsedPoint | null {
 
 function getTangentData(
   expression: string,
-  tangentPoint?: string,
-  minX?: number,
-  maxX?: number
+  tangentPoint: string | undefined,
+  minX: number,
+  maxX: number
 ): TangentData {
   if (!tangentPoint) return null;
-  if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
 
   try {
     const normalizedExpression = normalizeExpressionForMathJS(expression);
@@ -313,7 +312,7 @@ export function GraphPanel({
         x: maxPoints.map((p) => p.x),
         y: maxPoints.map((p) => p.y),
         type: "scatter",
-        mode: "markers+text",
+        mode: "text+markers",
         name: "Máximos",
         text: maxPoints.map(() => "Máx."),
         textposition: "top center",
@@ -330,7 +329,7 @@ export function GraphPanel({
         x: minPoints.map((p) => p.x),
         y: minPoints.map((p) => p.y),
         type: "scatter",
-        mode: "markers+text",
+        mode: "text+markers",
         name: "Mínimos",
         text: minPoints.map(() => "Mín."),
         textposition: "bottom center",
@@ -361,7 +360,7 @@ export function GraphPanel({
         x: [tangentData.pointX],
         y: [tangentData.pointY],
         type: "scatter",
-        mode: "markers+text",
+        mode: "text+markers",
         name: "Ponto de tangência",
         text: ["T"],
         textposition: "top right",

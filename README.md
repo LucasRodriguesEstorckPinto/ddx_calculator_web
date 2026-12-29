@@ -190,7 +190,7 @@ Abra `http://localhost:3000`. A calculadora fica em `/app`.
 </details>
 
 <details>
-<summary><b>API</b> · variáveis do executor</summary>
+<summary><b>API</b> · variáveis do servidor</summary>
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
@@ -199,6 +199,7 @@ Abra `http://localhost:3000`. A calculadora fica em `/app`.
 | `DDX_QUEUE_SIZE` | `2 × workers` | Pedidos que podem esperar na fila |
 | `DDX_MEMORY_LIMIT_MB` | `1024` | Limite de memória por worker (aplicado em Linux/macOS) |
 | `DDX_TASKS_PER_WORKER` | `200` | Cálculos antes de reciclar um worker |
+| `DDX_ALLOWED_ORIGINS` | `localhost` e `127.0.0.1`, portas 3000 e 5173 | Origens aceitas pelo CORS, separadas por vírgula |
 
 </details>
 

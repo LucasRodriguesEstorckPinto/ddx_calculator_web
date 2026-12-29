@@ -20,8 +20,8 @@ function cleanAnswer(text: string) {
 
 function normalizeLatex(text: string) {
   return cleanAnswer(text)
-    .replace(/\\\[(.*?)\\\]/gs, (_, content) => `@@BLOCK@@${content.trim()}@@ENDBLOCK@@`)
-    .replace(/\\\((.*?)\\\)/gs, (_, content) => `@@INLINE@@${content.trim()}@@ENDINLINE@@`);
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, content) => `@@BLOCK@@${content.trim()}@@ENDBLOCK@@`)
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_, content) => `@@INLINE@@${content.trim()}@@ENDINLINE@@`);
 }
 
 type Segment =

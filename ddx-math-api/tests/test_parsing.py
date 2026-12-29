@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from sympy import Matrix, Symbol, cos, oo, sin
+from sympy import E, Matrix, Symbol, cos, exp, log, oo, pi, sin, sqrt, tan
 
 from parsing import InvalidInput, parse_math, parse_matrix, parse_point
 
@@ -17,6 +17,14 @@ x = Symbol("x")
         ("2(x + 1)", 2 * (x + 1)),
         ("sin(x)/x", sin(x) / x),
         ("  cos(x)  ", cos(x)),
+        ("sen(x) + tg(x)", sin(x) + tan(x)),
+        ("raiz(x)", sqrt(x)),
+        ("ln(x)", log(x)),
+        ("e**x", exp(x)),
+        ("2e", 2 * E),
+        ("2pi", 2 * pi),
+        ("0.5x", 0.5 * x),
+        ("1.5e2", 150.0),
     ],
 )
 def test_parse_math_accepts_valid_expressions(text, expected):
@@ -85,3 +93,45 @@ def test_parse_matrix_reads_grid_and_treats_blank_cells_as_zero():
 def test_parse_matrix_rejects_malformed_input(raw):
     with pytest.raises(InvalidInput):
         parse_matrix(raw)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "eval(chr(55)+chr(42)+chr(54))",
+        "exec(chr(49))",
+        "open",
+        "len(dir())",
+        "x.free_symbols",
+        "x .free_symbols",
+        "1 .real",
+        "x if x else x",
+        "True",
+        "(1, x)",
+        "sin",
+    ],
+)
+def test_expressions_cannot_reach_python(text):
+    try:
+        parsed = parse_math(text)
+    except InvalidInput:
+        return
+    assert parsed == Symbol(text)
+
+
+def test_unknown_functions_are_named_in_the_error():
+    with pytest.raises(InvalidInput, match="Função desconhecida: foo"):
+        parse_math("foo(x)")
+
+
+def test_functions_without_parentheses_are_explained():
+    with pytest.raises(InvalidInput, match="precisa de parênteses"):
+        parse_math("sen x")
+
+
+def test_chosen_variable_wins_over_a_constant():
+    assert parse_math("e**2", variable="e") == Symbol("e") ** 2
+
+
+def test_real_symbols_simplify_absolute_values():
+    assert parse_math("sqrt(x**2)", real=True) == abs(Symbol("x", real=True))

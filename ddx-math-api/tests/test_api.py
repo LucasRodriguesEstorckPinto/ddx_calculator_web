@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from main import allowed_origins
+
 RESPONSE_KEYS = {"success", "result", "latex", "steps", "error", "analysis"}
 STEP_KEYS = {"title", "latex", "note"}
 
@@ -14,6 +16,16 @@ INJECTION_PAYLOADS = [
     "x; import os",
     "x\x00",
     "$(whoami)",
+    "eval(chr(55)+chr(42)+chr(54))",
+    "exec(chr(49))",
+    "open(chr(47))",
+    "len(dir())",
+    "getattr(x, chr(97))",
+    "x.free_symbols",
+    "(x).subs(x, 1)",
+    "sin.mro()",
+    "Symbol(x)",
+    "lambda",
 ]
 
 
@@ -136,3 +148,13 @@ def test_oversized_fields_are_rejected_before_any_work(client, field, value):
     payload[field] = value
 
     assert client.post("/calculate", json=payload).status_code == 422
+
+
+def test_origins_can_be_configured(monkeypatch):
+    monkeypatch.setenv("DDX_ALLOWED_ORIGINS", "https://ddx.example/, https://www.ddx.example")
+    assert allowed_origins() == ["https://ddx.example", "https://www.ddx.example"]
+
+
+def test_blank_origins_fall_back_to_localhost(monkeypatch):
+    monkeypatch.setenv("DDX_ALLOWED_ORIGINS", " , ")
+    assert "http://localhost:3000" in allowed_origins()

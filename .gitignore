@@ -1,1 +1,13 @@
+# Python
 .venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Sistema
+.DS_Store
