@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
@@ -92,14 +98,46 @@ type SurfaceSceneProps = {
   className?: string;
 };
 
+/** Anima só com a cena visível e sem pedido de movimento reduzido. */
+function useShouldAnimate(target: RefObject<HTMLElement | null>) {
+  const [animate, setAnimate] = useState(false);
+
+  useEffect(() => {
+    const element = target.current;
+    if (!element) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    const update = () => setAnimate(visible && !motion.matches);
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[entries.length - 1].isIntersecting;
+      update();
+    });
+
+    observer.observe(element);
+    motion.addEventListener("change", update);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", update);
+    };
+  }, [target]);
+
+  return animate;
+}
+
 export function SurfaceScene({ variant = "ripple", eventSource, className }: SurfaceSceneProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const animate = useShouldAnimate(containerRef);
+
   return (
     <div
+      ref={containerRef}
       aria-hidden
       className={className ?? "h-full w-full"}
       style={{ WebkitMaskImage: MASKS[variant], maskImage: MASKS[variant] }}
     >
       <Canvas
+        frameloop={animate ? "always" : "demand"}
         dpr={[1, 1.5]}
         camera={CAMERAS[variant]}
         gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}

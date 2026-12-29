@@ -206,3 +206,147 @@ def test_integral_rule_naming():
     assert integral_rule(1 / x, x) == "Integral de 1/x (logaritmo)"
     assert integral_rule(x**3, x) == "Regra da potência"
     assert integral_rule(exp(x), x) == "Integral da exponencial"
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("1/x", "log(Abs(x)) + C"),
+        ("tan(x)", "-log(Abs(cos(x))) + C"),
+        ("log(x)", "x*(log(x) - 1) + C"),
+        ("1/(x*log(x))", "log(Abs(log(x))) + C"),
+        ("2*x/(x**2 + 1)", "log(x**2 + 1) + C"),
+    ],
+)
+def test_logarithms_in_antiderivatives_use_absolute_value(calculate, expression, expected):
+    assert calculate(operation="Integral", expression=expression)["result"] == expected
+
+
+@pytest.mark.parametrize(
+    "expression, lower, upper",
+    [("1/x", "-1", "1"), ("1/x**2", "-1", "1"), ("1/x**3", "-1", "1"), ("1/x", "1", "oo")],
+)
+def test_divergent_integrals_are_reported(calculate, expression, lower, upper):
+    data = calculate(
+        operation="Integral",
+        expression=expression,
+        definite_integral=True,
+        lower_bound=lower,
+        upper_bound=upper,
+    )
+    assert "diverge" in data["result"]
+
+
+def test_convergent_improper_integral_and_negative_interval(calculate):
+    options = {"operation": "Integral", "definite_integral": True}
+    improper = calculate(expression="1/sqrt(x)", lower_bound="0", upper_bound="1", **options)
+    negative = calculate(expression="1/x", lower_bound="-2", upper_bound="-1", **options)
+    assert improper["result"] == "2"
+    assert negative["result"] == "-log(2)"
+
+
+def test_integral_outside_the_real_domain_is_an_error(calculate):
+    data = calculate(
+        operation="Integral",
+        expression="log(x)",
+        definite_integral=True,
+        lower_bound="-1",
+        upper_bound="1",
+    )
+    assert data["success"] is False
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("cos(x) - x", "x ≈ 0.73908513"),
+        ("sin(x)", "x = pi*k, k ∈ ℤ"),
+        ("0*x", "Todo número real é raiz."),
+    ],
+)
+def test_roots_are_readable(calculate, expression, expected):
+    assert calculate(operation="Raízes", expression=expression)["result"] == expected
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [("sen(x)", "cos(x)"), ("e**x", "exp(x)"), ("Abs(x)", "sign(x)"), ("exp(-x)", "-exp(-x)")],
+)
+def test_derivative_notation(calculate, expression, expected):
+    assert calculate(operation="Derivada", expression=expression)["result"] == expected
+
+
+def test_other_symbols_trigger_a_warning(calculate):
+    warned = calculate(operation="Derivada", expression="xy")
+    plain = calculate(operation="Derivada", expression="x**2")
+    assert "xy" in warned["steps"][0]["note"]
+    assert plain["steps"][0]["title"] == "Função"
+
+
+def test_exponential_uses_the_chain_rule(calculate):
+    titles = [s["title"] for s in calculate(operation="Derivada", expression="exp(-x)")["steps"]]
+    assert "Derivada: regra da cadeia" in titles
+
+
+@pytest.mark.parametrize(
+    "expression, fragments",
+    [
+        ("x**2*sin(x)", ["u = x^{2}", "v' = "]),
+        ("sin(x)/x", ["v = x", "u' = "]),
+        ("exp(-x)", ["g(u) = e^{u}", "u' = -1"]),
+    ],
+)
+def test_derivative_rules_identify_their_parts(calculate, expression, fragments):
+    steps = calculate(operation="Derivada", expression=expression)["steps"]
+    parts = next(item for item in steps if item["title"] == "Identificar as partes")
+    assert all(fragment in parts["latex"] for fragment in fragments)
+
+
+@pytest.mark.parametrize(
+    "expression, point, fragment",
+    [("sin(1/x)", "0", "oscila"), ("sin(x)", "oo", "oscila"), ("sqrt(x)", "-1", "números reais")],
+)
+def test_limits_that_do_not_exist(calculate, expression, point, fragment):
+    data = calculate(operation="Limite", expression=expression, point=point, direction="both")
+    assert data["result"].startswith("O limite não existe")
+    assert fragment in data["result"]
+
+
+@pytest.mark.parametrize("expression, continuous", [("floor(x)", False), ("x**2", True)])
+def test_continuity_is_only_claimed_when_true(calculate, expression, continuous):
+    data = calculate(operation="Limite", expression=expression, point="2", direction="+")
+    assert ("é contínua" in data["steps"][1]["note"] and "não é" not in data["steps"][1]["note"]) is continuous
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("x**4", {"local_minima": ["(0, 0)"], "inflection_candidates": []}),
+        ("x**3", {"local_minima": [], "inflection_candidates": ["0"], "increasing_intervals": ["(-∞, ∞)"]}),
+        ("Abs(x)", {"local_minima": ["(0, 0)"], "critical_points": ["0"]}),
+        ("(x**2-1)/(x-1)", {"vertical_asymptotes": [], "removable_discontinuities": ["1"]}),
+        ("sin(x)/x", {"vertical_asymptotes": [], "removable_discontinuities": ["0"]}),
+        ("log(x)", {"domain": "(0, ∞)", "decreasing_intervals": [], "vertical_asymptotes": ["0"]}),
+        ("1/x", {"inflection_candidates": [], "domain": "(-∞, 0) ∪ (0, ∞)"}),
+        ("sqrt(x)", {"critical_points": [], "domain": "[0, ∞)"}),
+        ("x**(2/3)", {"domain": "[0, ∞)"}),
+        ("cos(x)", {"local_maxima": ["(0, 1)"], "local_minima": ["(pi, -1)"]}),
+        ("sin(x)", {"inflection_candidates": ["0", "pi"], "local_maxima": ["(pi/2, 1)"]}),
+        ("tan(x)", {"inflection_candidates": ["0"], "vertical_asymptotes": ["pi/2"]}),
+    ],
+)
+def test_function_study(calculate, expression, expected):
+    analysis = calculate(operation="Estudo de Função", expression=expression)["analysis"]
+    assert {key: analysis[key] for key in expected} == expected
+
+
+def test_function_study_says_when_it_is_approximate(calculate):
+    analysis = calculate(operation="Estudo de Função", expression="x**4 - x + cos(x)")["analysis"]
+    assert "aproximados" in analysis["mode_message"]
+    assert analysis["local_minima"] == ["(0.749025, 0.298092)"]
+
+
+def test_approximate_study_keeps_minima_at_kinks(calculate):
+    analysis = calculate(operation="Estudo de Função", expression="Abs(sin(x))")["analysis"]
+    assert "(0, 0)" in analysis["local_minima"]
+    assert "(1.5708, 1.0)" in analysis["local_maxima"]

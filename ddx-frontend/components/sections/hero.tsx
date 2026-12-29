@@ -64,7 +64,7 @@ export function Hero() {
           <span className="mx-3 text-zinc-700">—</span>
           <InlineMath math="z = 1{,}2\,\sin(0{,}4\,r - 1{,}5\,t),\quad r = \sqrt{x^2 + y^2}" />
         </p>
-        <p className="hidden sm:block">SymPy · NumPy · Next.js</p>
+        <p className="hidden sm:block">SymPy · FastAPI · Next.js</p>
       </div>
     </section>
   );

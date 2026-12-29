@@ -2,6 +2,10 @@
 
 @theme inline {
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  /* Mais claros que o padrão, para o texto secundário passar de 4,5:1. */
+  --color-zinc-500: #85858f;
+  --color-zinc-600: #7c7c86;
 }
 
 :root {
@@ -26,8 +30,10 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {

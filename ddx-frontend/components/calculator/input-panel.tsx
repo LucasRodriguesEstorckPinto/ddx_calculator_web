@@ -178,9 +178,9 @@ export function InputPanel({
         <div className="text-sm uppercase tracking-[0.2em] text-zinc-500">
           Entrada
         </div>
-        <h3 className="mt-3 text-2xl font-semibold text-white">
+        <h2 className="mt-3 text-2xl font-semibold text-white">
           Configuração da Operação
-        </h3>
+        </h2>
       </div>
 
       <div className="space-y-5">
@@ -462,7 +462,7 @@ export function InputPanel({
         <button
           onClick={onCalculate}
           disabled={loading}
-          className="w-full rounded-2xl bg-[#005EB8] px-5 py-4 font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+          className="w-full rounded-2xl bg-[#005EB8] px-5 py-4 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
         >
           {loading ? "Processando..." : "Calcular"}
         </button>

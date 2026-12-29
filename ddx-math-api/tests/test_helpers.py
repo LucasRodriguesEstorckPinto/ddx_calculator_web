@@ -1,33 +1,48 @@
 import pytest
-from sympy import Integer, Interval, Matrix, S, Symbol, Union, oo
+from sympy import FiniteSet, Integer, Interval, Matrix, S, Symbol, oo, sin, solveset, tan
 
 from formatting import (
+    describe_solutions,
+    interval_text,
     matrix_tex,
-    normalize_interval_set,
-    normalize_set_output,
     safe_real_number,
     to_text,
     try_build_point,
 )
 from linear_algebra import gauss_jordan, row_op_text
+from numeric import find_roots
 
 x = Symbol("x")
 
 
-def test_normalize_set_output_handles_empty_finite_and_other_values():
-    assert normalize_set_output(None) == []
-    assert normalize_set_output(S.EmptySet) == []
-    assert sorted(normalize_set_output(S({1, 2}))) == ["1", "2"]
-    assert normalize_set_output([1, 2]) == ["1", "2"]
-    assert normalize_set_output(Interval(0, 1)) == ["Interval(0, 1)"]
+def test_describe_solutions_sorts_finite_sets():
+    assert [text for text, _ in describe_solutions(FiniteSet(3, -1, 2))] == ["-1", "2", "3"]
 
 
-def test_normalize_interval_set_splits_unions():
-    union = Union(Interval(-oo, 0, True, True), Interval(1, oo, True, True))
-    assert len(normalize_interval_set(union)) == 2
-    assert normalize_interval_set(None) == []
-    assert normalize_interval_set(S.EmptySet) == []
-    assert normalize_interval_set(Interval(0, 1)) == ["Interval(0, 1)"]
+def test_describe_solutions_merges_periodic_families():
+    items = describe_solutions(solveset(sin(x), x, S.Reals))
+    assert [text for text, _ in items] == ["pi*k, k ∈ ℤ"]
+
+
+def test_describe_solutions_gives_up_on_other_sets():
+    assert describe_solutions(Interval(0, 1)) is None
+
+
+@pytest.mark.parametrize(
+    "interval, expected",
+    [
+        (Interval(-oo, oo), "(-∞, ∞)"),
+        (Interval(0, 1), "[0, 1]"),
+        (Interval.Lopen(0, 1), "(0, 1]"),
+    ],
+)
+def test_interval_text(interval, expected):
+    assert interval_text(interval) == expected
+
+
+def test_find_roots_ignores_asymptotes():
+    assert find_roots(1 / x, x) == []
+    assert len(find_roots(tan(x) - x, x)) == 5
 
 
 def test_safe_real_number():

@@ -1,6 +1,6 @@
 "use client";
 
-type CalcMode = "alglin" | "calc1";
+import type { CalcMode } from "@/lib/math-api";
 
 type CalcTabsProps = {
   value: CalcMode;
@@ -9,12 +9,14 @@ type CalcTabsProps = {
 
 export function CalcTabs({ value, onChange }: CalcTabsProps) {
   return (
-    <div className="glass inline-flex rounded-2xl p-1 overflow-x-auto">
+    <div role="group" aria-label="Área da matemática" className="glass inline-flex rounded-2xl p-1 overflow-x-auto">
       <button
+        type="button"
+        aria-pressed={value === "alglin"}
         onClick={() => onChange("alglin")}
         className={`rounded-xl px-5 py-3 text-sm font-medium transition whitespace-nowrap ${
           value === "alglin"
-            ? "bg-[#005EB8] text-black" 
+            ? "bg-[#005EB8] text-white" 
             : "text-zinc-300 hover:bg-white/5"
         }`}
       >
@@ -22,10 +24,12 @@ export function CalcTabs({ value, onChange }: CalcTabsProps) {
       </button>
 
       <button
+        type="button"
+        aria-pressed={value === "calc1"}
         onClick={() => onChange("calc1")}
         className={`rounded-xl px-5 py-3 text-sm font-medium transition whitespace-nowrap ${
           value === "calc1"
-            ? "bg-[#005EB8] text-black"
+            ? "bg-[#005EB8] text-white"
             : "text-zinc-300 hover:bg-white/5"
         }`}
       >

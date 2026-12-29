@@ -89,7 +89,7 @@ Você digita uma expressão como `x**2*sin(x)`, escolhe a operação e recebe:
 | | |
 | --- | --- |
 | 🧮 **Passo a passo** | As regras aplicadas aparecem na ordem em que foram usadas, renderizadas em LaTeX com KaTeX. |
-| 📈 **Gráficos interativos** | Função e resultado plotados juntos com Plotly; intervalo ajustável e zoom. |
+| 📈 **Gráficos interativos** | Função, derivada ou antiderivada calculada, tangente e extremos, com Plotly; intervalo ajustável e zoom. |
 | 🤖 **Explicação com IA** | Um assistente (via Groq) explica o resultado e o conceito por trás dele. |
 | 🕘 **Histórico local** | Os últimos 30 cálculos ficam salvos no navegador. |
 | 🛡️ **Backend resiliente** | Cada cálculo roda em um processo isolado, com limite de tempo, memória e fila. |
@@ -135,6 +135,8 @@ ddx_calculator_web/
     ├── executor.py          # pool de processos com limites de recursos
     ├── solver.py            # despacho das operações
     ├── calculus.py          # Cálculo 1
+    ├── study.py             # estudo de função
+    ├── numeric.py           # raízes aproximadas
     ├── linear_algebra.py    # Álgebra Linear
     ├── parsing.py           # leitura segura das expressões
     └── tests/
@@ -147,7 +149,7 @@ ddx_calculator_web/
 ### Pré-requisitos
 
 - **Node.js** 20+ e npm
-- **Python** 3 com `pip`
+- **Python** 3.12+ com `pip`
 - *(opcional)* uma chave da [Groq](https://console.groq.com) para o assistente de IA
 
 ### 1 · API de cálculo
@@ -190,7 +192,7 @@ Abra `http://localhost:3000`. A calculadora fica em `/app`.
 </details>
 
 <details>
-<summary><b>API</b> · variáveis do executor</summary>
+<summary><b>API</b> · variáveis do servidor</summary>
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
@@ -199,6 +201,7 @@ Abra `http://localhost:3000`. A calculadora fica em `/app`.
 | `DDX_QUEUE_SIZE` | `2 × workers` | Pedidos que podem esperar na fila |
 | `DDX_MEMORY_LIMIT_MB` | `1024` | Limite de memória por worker (aplicado em Linux/macOS) |
 | `DDX_TASKS_PER_WORKER` | `200` | Cálculos antes de reciclar um worker |
+| `DDX_ALLOWED_ORIGINS` | `localhost` e `127.0.0.1`, portas 3000 e 5173 | Origens aceitas pelo CORS, separadas por vírgula |
 
 </details>
 
@@ -225,7 +228,7 @@ Abra `http://localhost:3000`. A calculadora fica em `/app`.
 | `expression` | `string` | Expressão ou matriz |
 | `variable` | `string` | Variável (padrão `x`) |
 | `order` | `int` | Ordem da derivada |
-| `point`, `direction` | `string` | Ponto e direção (`+`/`-`) do limite |
+| `point`, `direction` | `string` | Ponto do limite ou da tangente e direção do limite (`+`, `-` ou `both`) |
 | `definite_integral`, `lower_bound`, `upper_bound` | `bool`, `string` | Integral definida |
 
 **Respostas de erro:** tempo esgotado e excesso de memória voltam como erro amigável;
@@ -248,6 +251,8 @@ pip install -r requirements-dev.txt
 pytest                 # suíte completa
 pytest -m "not slow"   # pula os testes que esperam timeouts reais
 ```
+
+O GitHub Actions roda as duas suítes, o lint, os tipos e o build em cada push na `main` e em cada pull request.
 
 ---
 

@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -15,13 +16,19 @@ from executor import (
 from responses import fail
 from schemas import CalculateRequest
 
-ALLOWED_ORIGINS = [
+DEFAULT_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
 RETRY_AFTER_SECONDS = "2"
+
+
+def allowed_origins() -> list[str]:
+    raw = os.environ.get("DDX_ALLOWED_ORIGINS", "")
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    return origins or DEFAULT_ORIGINS
 
 
 def get_executor(request: Request) -> CalculationExecutor:
@@ -45,10 +52,9 @@ def create_app(settings: Optional[ExecutorSettings] = None) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=ALLOWED_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=allowed_origins(),
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
     )
 
     @app.get("/")

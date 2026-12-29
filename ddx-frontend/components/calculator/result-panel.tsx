@@ -15,6 +15,7 @@ type ResultPanelProps = {
   expression: string;
   selectedOperation: string;
   status: ResultStatus;
+  isStale?: boolean;
   computedResult: string;
   latex: string;
   steps: CalcStep[];
@@ -58,17 +59,19 @@ function AnalysisCard({ label, values }: AnalysisItem) {
 
 function FunctionAnalysis({ analysis }: { analysis: NonNullable<AnalysisResult> }) {
   const items: AnalysisItem[] = [
+    { label: "Domínio", values: analysis.domain },
     { label: "Primeira derivada", values: analysis.first_derivative },
     { label: "Segunda derivada", values: analysis.second_derivative },
     { label: "Pontos críticos (x)", values: analysis.critical_points },
     { label: "Máximos locais", values: analysis.local_maxima },
     { label: "Mínimos locais", values: analysis.local_minima },
-    { label: "Candidatos a inflexão (x)", values: analysis.inflection_candidates },
+    { label: "Pontos de inflexão (x)", values: analysis.inflection_candidates },
     { label: "Intervalos crescentes", values: analysis.increasing_intervals },
     { label: "Intervalos decrescentes", values: analysis.decreasing_intervals },
     { label: "Concavidade para cima", values: analysis.concave_up_intervals },
     { label: "Concavidade para baixo", values: analysis.concave_down_intervals },
     { label: "Assíntotas verticais (x)", values: analysis.vertical_asymptotes },
+    { label: "Descontinuidades removíveis (x)", values: analysis.removable_discontinuities },
   ];
 
   return (
@@ -90,6 +93,7 @@ export function ResultPanel({
   expression,
   selectedOperation,
   status,
+  isStale = false,
   computedResult,
   latex,
   steps,
@@ -119,10 +123,16 @@ export function ResultPanel({
         <div className="text-sm uppercase tracking-[0.2em] text-zinc-500">
           Resultado
         </div>
-        <h3 className="mt-3 text-2xl font-semibold text-white">
+        <h2 className="mt-3 text-2xl font-semibold text-white">
           {MODE_TITLES[mode]}
-        </h3>
+        </h2>
       </div>
+
+      {isStale && (
+        <p className="mb-5 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-4 text-sm text-yellow-200">
+          A entrada mudou depois deste cálculo. Clique em Calcular para atualizar.
+        </p>
+      )}
 
       <div className="mb-5 rounded-2xl border border-white/8 bg-black/30 p-4">
         <div className="text-sm text-zinc-500">
@@ -150,6 +160,7 @@ export function ResultPanel({
         <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
           <div className="text-sm text-zinc-500">Status</div>
           <div
+            role="status"
             className={`mt-2 text-lg font-medium ${
               status === "error" ? "text-red-400" : "text-white"
             }`}
@@ -192,6 +203,7 @@ export function ResultPanel({
             </div>
           ) : (
             <div
+              role={status === "error" ? "alert" : undefined}
               className={`mt-2 whitespace-pre-wrap break-words font-mono text-base leading-7 ${
                 status === "error" ? "text-red-300" : "text-white"
               }`}

@@ -1,4 +1,5 @@
-fastapi
-uvicorn
-sympy
-pebble
+fastapi==0.170.1
+uvicorn==0.58.0
+pydantic==2.14.4
+sympy==1.14.0
+pebble==5.2.3

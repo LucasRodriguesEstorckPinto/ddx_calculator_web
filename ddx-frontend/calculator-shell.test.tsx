@@ -32,6 +32,10 @@ function response(overrides: Partial<CalculateResponse> = {}): CalculateResponse
   };
 }
 
+function expectRequest(payload: unknown) {
+  expect(mockedCalculate).toHaveBeenCalledWith(payload, expect.any(AbortSignal));
+}
+
 function setup() {
   const user = userEvent.setup();
   render(<CalculatorShell />);
@@ -81,7 +85,7 @@ describe("CalculatorShell linear algebra flow", () => {
     await calculate(user);
 
     expect(await screen.findByText("Processado")).toBeInTheDocument();
-    expect(mockedCalculate).toHaveBeenCalledWith(
+    expectRequest(
       expect.objectContaining({
         mode: "alglin",
         operation: "Escalonamento",
@@ -125,7 +129,7 @@ describe("CalculatorShell calculus flow", () => {
 
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith({
+    expectRequest({
       mode: "calc1",
       expression: "x**3 - 3*x + 1",
       operation: "Derivada",
@@ -149,7 +153,7 @@ describe("CalculatorShell calculus flow", () => {
     await user.selectOptions(screen.getByLabelText("Direção"), "+");
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(
+    expectRequest(
       expect.objectContaining({ operation: "Limite", point: "oo", direction: "+" })
     );
   });
@@ -163,7 +167,7 @@ describe("CalculatorShell calculus flow", () => {
     await replaceText(user, "Ponto de tangência (x = a)", "2");
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(
+    expectRequest(
       expect.objectContaining({ operation: "Reta Tangente", point: "2" })
     );
   });
@@ -179,7 +183,7 @@ describe("CalculatorShell calculus flow", () => {
     await replaceText(user, "Limite superior", "oo");
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(
+    expectRequest(
       expect.objectContaining({
         operation: "Integral",
         definite_integral: true,
@@ -197,7 +201,7 @@ describe("CalculatorShell calculus flow", () => {
     await user.selectOptions(screen.getByLabelText("Ordem da derivada"), "3");
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(expect.objectContaining({ order: 3 }));
+    expectRequest(expect.objectContaining({ order: 3 }));
   });
 
   it("uses only the first variable", async () => {
@@ -208,7 +212,7 @@ describe("CalculatorShell calculus flow", () => {
     await replaceText(user, "Variável", "t, s");
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(expect.objectContaining({ variable: "t" }));
+    expectRequest(expect.objectContaining({ variable: "t" }));
   });
 
   it("falls back to x when the variable is blank", async () => {
@@ -219,7 +223,7 @@ describe("CalculatorShell calculus flow", () => {
     await user.clear(screen.getByLabelText("Variável"));
     await calculate(user);
 
-    expect(mockedCalculate).toHaveBeenCalledWith(expect.objectContaining({ variable: "x" }));
+    expectRequest(expect.objectContaining({ variable: "x" }));
   });
 });
 
@@ -331,5 +335,49 @@ describe("CalculatorShell history", () => {
     expect(mockedCalculate.mock.calls[1][0]).toEqual(firstRequest);
     expect(screen.getByLabelText("Operação")).toHaveValue("Limite");
     expect(screen.getByLabelText("x tende a")).toHaveValue("oo");
+  });
+});
+
+describe("CalculatorShell consistency", () => {
+  it("ignores an answer that arrives after the mode changed", async () => {
+    let finish: (value: CalculateResponse) => void = () => {};
+    mockedCalculate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = setup();
+    await calculate(user);
+
+    await switchToCalculus(user);
+    expect(mockedCalculate.mock.calls[0][1]?.aborted).toBe(true);
+    finish(response({ result: "antigo" }));
+    await Promise.resolve();
+
+    expect(screen.getByText("Aguardando")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calcular" })).toBeEnabled();
+    expect(screen.getByText(/aparecem aqui/i)).toBeInTheDocument();
+  });
+
+  it("keeps the calculated expression and warns when the input changes", async () => {
+    mockedCalculate.mockResolvedValue(response());
+    const user = setup();
+    await switchToCalculus(user);
+    await calculate(user);
+    expect(await screen.findByText("Processado")).toBeInTheDocument();
+    expect(screen.queryByText(/a entrada mudou/i)).not.toBeInTheDocument();
+
+    await replaceText(user, "Expressão", "x**9");
+
+    expect(screen.getByText(/a entrada mudou/i)).toBeInTheDocument();
+    expect(screen.queryByText("x**9", { selector: "div" })).not.toBeInTheDocument();
+  });
+
+  it("does not warn when a field without effect on the result changes", async () => {
+    mockedCalculate.mockResolvedValue(response());
+    const user = setup();
+    await switchToCalculus(user);
+    await calculate(user);
+    expect(await screen.findByText("Processado")).toBeInTheDocument();
+
+    await replaceText(user, "Ponto da reta tangente no gráfico", "2");
+
+    expect(screen.queryByText(/a entrada mudou/i)).not.toBeInTheDocument();
   });
 });

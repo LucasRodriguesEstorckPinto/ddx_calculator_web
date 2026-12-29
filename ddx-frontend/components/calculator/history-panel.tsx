@@ -39,10 +39,10 @@ export function HistoryPanel({ onRestore }: HistoryPanelProps) {
           <div className="text-sm uppercase tracking-[0.2em] text-zinc-500">
             Histórico
           </div>
-          <h3 className="mt-3 flex items-center gap-2 text-xl font-semibold text-white">
-            <History size={18} className="text-[#005EB8]" />
+          <h2 className="mt-3 flex items-center gap-2 text-xl font-semibold text-white">
+            <History size={18} className="text-[#4a95e0]" />
             Cálculos recentes
-          </h3>
+          </h2>
         </div>
 
         {history.length > 0 && (
