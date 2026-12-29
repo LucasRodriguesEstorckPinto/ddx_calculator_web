@@ -14,7 +14,7 @@ import {
 } from "@/lib/graph";
 import type { AnalysisResult } from "@/lib/math-api";
 
-const Plot = dynamic(() => import("react-plotly.js"), {
+const Plot = dynamic(() => import("@/components/calculator/plot"), {
   ssr: false,
 });
 
@@ -189,9 +189,9 @@ export function GraphPanel({
           <div className="text-sm uppercase tracking-[0.2em] text-zinc-500">
             Visualização
           </div>
-          <h3 className="mt-3 text-2xl font-semibold text-white">
+          <h2 className="mt-3 text-2xl font-semibold text-white">
             Gráfico interativo
-          </h3>
+          </h2>
         </div>
 
         <div className="rounded-full border border-white/8 bg-white/[0.03] px-4 py-2 text-xs text-zinc-400">

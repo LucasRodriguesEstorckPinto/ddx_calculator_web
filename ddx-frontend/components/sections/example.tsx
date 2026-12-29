@@ -47,7 +47,7 @@ const outputs = [
   },
   {
     title: "Gráfico",
-    text: "A função e o resultado são plotados juntos; dá para ajustar o intervalo e dar zoom.",
+    text: "A função aparece junto com a derivada ou a antiderivada calculada; dá para ajustar o intervalo e dar zoom.",
   },
   {
     title: "Explicação",

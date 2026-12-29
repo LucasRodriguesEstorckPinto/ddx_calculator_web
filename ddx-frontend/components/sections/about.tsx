@@ -12,7 +12,7 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { PORTFOLIO_URL, REPO_URL } from "@/lib/site";
 
 const stack = [
-  { layer: "Cálculo", tools: "Python, SymPy, NumPy" },
+  { layer: "Cálculo", tools: "Python, SymPy" },
   { layer: "API", tools: "FastAPI, workers isolados" },
   { layer: "Interface", tools: "Next.js, Plotly, KaTeX, three.js" },
 ];

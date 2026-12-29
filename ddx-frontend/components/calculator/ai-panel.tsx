@@ -99,10 +99,10 @@ export function AiPanel({
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
       <div className="mb-4">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.22em] text-[#005EB8]">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.22em] text-[#4a95e0]">
           Assistente IA
         </p>
-        <h3 className="text-xl font-semibold text-white">Groq no DDX</h3>
+        <h2 className="text-xl font-semibold text-white">Groq no DDX</h2>
         <p className="mt-2 text-sm text-white/60">
           Use a IA de ultrabaixa latência para interpretar resultados, explicar conceitos e
           contextualizar a operação selecionada.
@@ -124,19 +124,19 @@ export function AiPanel({
           type="button"
           onClick={handleAskAI}
           disabled={loading}
-          className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-[#005EB8] px-4 py-2 text-sm font-semibold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-[#005EB8] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? "Consultando..." : "Perguntar à IA"}
         </button>
 
         {error ? (
-          <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
+          <div role="alert" className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
             {error}
           </div>
         ) : null}
 
         {answer ? (
-          <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+          <div aria-live="polite" className="rounded-2xl border border-white/10 bg-black/20 p-4">
             <LatexRichText text={answer} />
           </div>
         ) : null}

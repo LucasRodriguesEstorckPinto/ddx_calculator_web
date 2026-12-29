@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 
 type RevealProps = {
   children: React.ReactNode;
@@ -10,7 +10,8 @@ type RevealProps = {
 
 export function Reveal({ children, delay = 0, className }: RevealProps) {
   return (
-    <motion.div
+    <MotionConfig reducedMotion="user">
+      <motion.div
       className={className}
       initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -18,6 +19,7 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
       transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
-    </motion.div>
+      </motion.div>
+    </MotionConfig>
   );
 }

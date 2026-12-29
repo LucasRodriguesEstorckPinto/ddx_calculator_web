@@ -123,9 +123,9 @@ export function ResultPanel({
         <div className="text-sm uppercase tracking-[0.2em] text-zinc-500">
           Resultado
         </div>
-        <h3 className="mt-3 text-2xl font-semibold text-white">
+        <h2 className="mt-3 text-2xl font-semibold text-white">
           {MODE_TITLES[mode]}
-        </h3>
+        </h2>
       </div>
 
       {isStale && (
@@ -160,6 +160,7 @@ export function ResultPanel({
         <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
           <div className="text-sm text-zinc-500">Status</div>
           <div
+            role="status"
             className={`mt-2 text-lg font-medium ${
               status === "error" ? "text-red-400" : "text-white"
             }`}
@@ -202,6 +203,7 @@ export function ResultPanel({
             </div>
           ) : (
             <div
+              role={status === "error" ? "alert" : undefined}
               className={`mt-2 whitespace-pre-wrap break-words font-mono text-base leading-7 ${
                 status === "error" ? "text-red-300" : "text-white"
               }`}
