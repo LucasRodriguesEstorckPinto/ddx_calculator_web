@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { calculateMath, type CalculatePayload } from "@/lib/math-api";
+import { calculateMath, REQUEST_TIMEOUT_MS, type CalculatePayload } from "@/lib/math-api";
 
 const payload: CalculatePayload = {
   mode: "calc1",
@@ -13,6 +13,19 @@ function respondWith(body: string, init: ResponseInit = { status: 200 }) {
   const fetchMock = vi.fn().mockResolvedValue(new Response(body, init));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+/** Como o fetch real: só termina quando o sinal é abortado. */
+function hangUntilAborted() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_, reject) =>
+          signal?.addEventListener("abort", () => reject(signal.reason))
+        )
+    )
+  );
 }
 
 describe("calculateMath", () => {
@@ -82,10 +95,20 @@ describe("calculateMath", () => {
 
   it("throws TIMEOUT when the backend never answers", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+    hangUntilAborted();
 
     const assertion = expect(calculateMath(payload)).rejects.toThrow("TIMEOUT");
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+
+    await assertion;
+  });
+
+  it("cancels the request when the caller aborts", async () => {
+    hangUntilAborted();
+    const controller = new AbortController();
+
+    const assertion = expect(calculateMath(payload, controller.signal)).rejects.toThrow("ABORTED");
+    controller.abort();
 
     await assertion;
   });

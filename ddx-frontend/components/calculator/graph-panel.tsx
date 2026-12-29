@@ -2,392 +2,163 @@
 
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
-import { compile, derivative, evaluate, type EvalFunction } from "mathjs";
 import type { Data, Layout } from "plotly.js";
+
+import {
+  buildSeries,
+  buildTangent,
+  getYRange,
+  parseInterval,
+  parsePoint,
+  type ParsedPoint,
+} from "@/lib/graph";
+import type { AnalysisResult } from "@/lib/math-api";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
 });
 
-type AnalysisResult = {
-  mode_message?: string;
-  domain?: string;
-  domain_intervals?: string[];
-  first_derivative?: string;
-  second_derivative?: string;
-  critical_points?: string[];
-  stationary_points?: string[];
-  inflection_candidates?: string[];
-  singularities?: string[];
-  increasing_intervals?: string[];
-  decreasing_intervals?: string[];
-  concave_up_intervals?: string[];
-  concave_down_intervals?: string[];
-  local_maxima?: string[];
-  local_minima?: string[];
-  vertical_asymptotes?: string[];
-} | null;
-
 type GraphPanelProps = {
   expression: string;
+  variable: string;
   interval: string;
   analysis?: AnalysisResult;
   selectedOperation?: string;
   tangentPoint?: string;
+  /** Resultado do último cálculo, só quando corresponde à entrada atual. */
+  computedResult?: string;
 };
 
-type ParsedPoint = {
-  x: number;
-  y: number;
+const RESULT_NAMES: Record<string, string> = {
+  Derivada: "Derivada",
+  Integral: "Antiderivada (C = 0)",
 };
 
-type FunctionSeries = {
-  x: number[];
-  y: Array<number | null>;
-  parseError: string | null;
-};
-
-type TangentData = {
-  pointX: number;
-  pointY: number;
-  slope: number;
-  lineX: number[];
-  lineY: number[];
-} | null;
-
-function parseInterval(interval: string): [number, number] {
-  try {
-    const cleaned = interval.replace(/\[|\]/g, "");
-    const [a, b] = cleaned.split(",").map((v) => Number(v.trim()));
-
-    if (Number.isFinite(a) && Number.isFinite(b) && a < b) {
-      return [a, b];
-    }
-
-    return [-10, 10];
-  } catch {
-    return [-10, 10];
-  }
+function parsePoints(points: string[] | undefined): ParsedPoint[] {
+  return (points ?? [])
+    .map(parsePoint)
+    .filter((point): point is ParsedPoint => point !== null);
 }
 
-function normalizeExpressionForMathJS(expression: string) {
-  return expression
-    .trim()
-    .replace(/\*\*/g, "^")
-    .replace(/\boo\b/g, "Infinity")
-    .replace(/∞/g, "Infinity");
-}
-
-function isExpressionLikelyIncomplete(expression: string) {
-  const exp = expression.trim();
-
-  if (!exp) return true;
-  if (/[\+\-\*\/\^,(]$/.test(exp)) return true;
-
-  let balance = 0;
-
-  for (const char of exp) {
-    if (char === "(") balance += 1;
-    if (char === ")") balance -= 1;
-    if (balance < 0) return true;
-  }
-
-  return balance !== 0;
-}
-
-function buildFunctionSeries(
-  expression: string,
-  minX: number,
-  maxX: number
-): FunctionSeries {
-  const normalizedExpression = normalizeExpressionForMathJS(expression);
-
-  if (!normalizedExpression) {
-    return {
-      x: [],
-      y: [],
-      parseError: "Expressão vazia.",
-    };
-  }
-
-  if (isExpressionLikelyIncomplete(normalizedExpression)) {
-    return {
-      x: [],
-      y: [],
-      parseError: "Expressão incompleta. Termine de digitar para visualizar.",
-    };
-  }
-
-  let compiledExpression: EvalFunction;
-
-  try {
-    compiledExpression = compile(normalizedExpression);
-  } catch (error) {
-    return {
-      x: [],
-      y: [],
-      parseError:
-        error instanceof Error
-          ? error.message
-          : "Não foi possível interpretar a expressão.",
-    };
-  }
-
-  const x: number[] = [];
-  const y: Array<number | null> = [];
-  const step = (maxX - minX) / 240;
-
-  for (let value = minX; value <= maxX; value += step) {
-    try {
-      const result = compiledExpression.evaluate({ x: value });
-
-      if (
-        typeof result === "number" &&
-        Number.isFinite(result) &&
-        Math.abs(result) < 1e6
-      ) {
-        x.push(value);
-        y.push(result);
-      } else {
-        x.push(value);
-        y.push(null);
-      }
-    } catch {
-      x.push(value);
-      y.push(null);
-    }
-  }
-
+function extremaTrace(
+  points: ParsedPoint[],
+  name: string,
+  text: string,
+  color: string,
+  textposition: "top center" | "bottom center"
+): Data {
   return {
-    x,
-    y,
-    parseError: null,
+    x: points.map((p) => p.x),
+    y: points.map((p) => p.y),
+    type: "scatter",
+    mode: "text+markers",
+    name,
+    text: points.map(() => text),
+    textposition,
+    marker: { color, size: 10, line: { color: "#ffffff", width: 1 } },
   };
-}
-
-function parsePointString(point: string): ParsedPoint | null {
-  try {
-    const cleaned = point.trim().replace(/^\(/, "").replace(/\)$/, "");
-    const commaIndex = cleaned.indexOf(",");
-
-    if (commaIndex === -1) return null;
-
-    const xStr = normalizeExpressionForMathJS(
-      cleaned.slice(0, commaIndex).trim()
-    );
-    const yStr = normalizeExpressionForMathJS(
-      cleaned.slice(commaIndex + 1).trim()
-    );
-
-    const x = Number(evaluate(xStr));
-    const y = Number(evaluate(yStr));
-
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-
-    return { x, y };
-  } catch {
-    return null;
-  }
-}
-
-function getTangentData(
-  expression: string,
-  tangentPoint: string | undefined,
-  minX: number,
-  maxX: number
-): TangentData {
-  if (!tangentPoint) return null;
-
-  try {
-    const normalizedExpression = normalizeExpressionForMathJS(expression);
-
-    if (isExpressionLikelyIncomplete(normalizedExpression)) return null;
-
-    const pointX = Number(evaluate(normalizeExpressionForMathJS(tangentPoint)));
-
-    if (!Number.isFinite(pointX)) return null;
-
-    const compiledExpression = compile(normalizedExpression);
-    const derivativeExpression = derivative(normalizedExpression, "x");
-    const compiledDerivative = compile(derivativeExpression.toString());
-
-    const pointY = Number(compiledExpression.evaluate({ x: pointX }));
-    const slope = Number(compiledDerivative.evaluate({ x: pointX }));
-
-    if (!Number.isFinite(pointY) || !Number.isFinite(slope)) return null;
-
-    const x1 = minX;
-    const x2 = maxX;
-    const y1 = slope * (x1 - pointX) + pointY;
-    const y2 = slope * (x2 - pointX) + pointY;
-
-    return {
-      pointX,
-      pointY,
-      slope,
-      lineX: [x1, x2],
-      lineY: [y1, y2],
-    };
-  } catch {
-    return null;
-  }
-}
-
-function getYRange(
-  yValues: Array<number | null>,
-  tangentY?: number[]
-): [number, number] | undefined {
-  const validY = yValues.filter(
-    (value): value is number =>
-      typeof value === "number" && Number.isFinite(value)
-  );
-
-  const tangentValid =
-    tangentY?.filter(
-      (value): value is number =>
-        typeof value === "number" && Number.isFinite(value)
-    ) || [];
-
-  const all = [...validY, ...tangentValid];
-
-  if (all.length === 0) return undefined;
-
-  const min = Math.min(...all);
-  const max = Math.max(...all);
-
-  if (min === max) {
-    return [min - 1, max + 1];
-  }
-
-  const padding = (max - min) * 0.12;
-  return [min - padding, max + padding];
 }
 
 export function GraphPanel({
   expression,
+  variable,
   interval,
   analysis,
-  selectedOperation,
-  tangentPoint,
+  selectedOperation = "",
+  tangentPoint = "",
+  computedResult = "",
 }: GraphPanelProps) {
-  const source = expression.trim() || "x**3 - 3*x + 1";
+  const source = expression.trim();
   const [minX, maxX] = parseInterval(interval);
 
-  const series = useMemo(() => {
-    return buildFunctionSeries(source, minX, maxX);
-  }, [source, minX, maxX]);
+  const series = useMemo(
+    () => buildSeries(source, variable, [minX, maxX]),
+    [source, variable, minX, maxX]
+  );
 
-  const tangentData = useMemo(() => {
-    if (selectedOperation !== "Derivada") return null;
-    return getTangentData(source, tangentPoint, minX, maxX);
-  }, [source, tangentPoint, selectedOperation, minX, maxX]);
+  const resultName = RESULT_NAMES[selectedOperation];
+  const resultSeries = useMemo(() => {
+    if (!resultName || !computedResult) return null;
+    const built = buildSeries(computedResult.replace(/ \+ C$/, ""), variable, [
+      minX,
+      maxX,
+    ]);
+    return built.parseError ? null : built;
+  }, [resultName, computedResult, variable, minX, maxX]);
+
+  const tangent = useMemo(() => {
+    if (!["Derivada", "Reta Tangente"].includes(selectedOperation)) return null;
+    return buildTangent(source, variable, tangentPoint, [minX, maxX]);
+  }, [source, variable, tangentPoint, selectedOperation, minX, maxX]);
 
   const plotData = useMemo<Data[]>(() => {
-    if (series.parseError) return [];
-
+    const hovertemplate = `${variable}=%{x:.3f}<br>y=%{y:.3f}<extra></extra>`;
     const traces: Data[] = [
       {
         x: series.x,
         y: series.y,
         type: "scatter",
         mode: "lines",
-        line: { color: "#005EB8", width: 3 },
+        line: { color: "#2f8fe8", width: 3 },
         name: source,
-        hovertemplate: "x=%{x:.3f}<br>y=%{y:.3f}<extra></extra>",
+        hovertemplate,
       },
     ];
 
-    const maxPoints: ParsedPoint[] =
-      analysis?.local_maxima
-        ?.map(parsePointString)
-        .filter((p): p is ParsedPoint => p !== null) || [];
-
-    const minPoints: ParsedPoint[] =
-      analysis?.local_minima
-        ?.map(parsePointString)
-        .filter((p): p is ParsedPoint => p !== null) || [];
-
-    if (maxPoints.length > 0) {
+    if (resultSeries) {
       traces.push({
-        x: maxPoints.map((p) => p.x),
-        y: maxPoints.map((p) => p.y),
+        x: resultSeries.x,
+        y: resultSeries.y,
         type: "scatter",
-        mode: "text+markers",
-        name: "Máximos",
-        text: maxPoints.map(() => "Máx."),
-        textposition: "top center",
-        marker: {
-          color: "#a855f7",
-          size: 10,
-          line: { color: "#ffffff", width: 1 },
-        },
+        mode: "lines",
+        line: { color: "#a1a1aa", width: 2, dash: "dot" },
+        name: resultName,
+        hovertemplate,
       });
     }
 
-    if (minPoints.length > 0) {
-      traces.push({
-        x: minPoints.map((p) => p.x),
-        y: minPoints.map((p) => p.y),
-        type: "scatter",
-        mode: "text+markers",
-        name: "Mínimos",
-        text: minPoints.map(() => "Mín."),
-        textposition: "bottom center",
-        marker: {
-          color: "#22c55e",
-          size: 10,
-          line: { color: "#ffffff", width: 1 },
-        },
-      });
+    const maxima = parsePoints(analysis?.local_maxima);
+    const minima = parsePoints(analysis?.local_minima);
+    if (maxima.length > 0) {
+      traces.push(extremaTrace(maxima, "Máximos", "Máx.", "#a855f7", "top center"));
+    }
+    if (minima.length > 0) {
+      traces.push(extremaTrace(minima, "Mínimos", "Mín.", "#22c55e", "bottom center"));
     }
 
-    if (tangentData) {
+    if (tangent) {
       traces.push({
-        x: tangentData.lineX,
-        y: tangentData.lineY,
+        x: tangent.lineX,
+        y: tangent.lineY,
         type: "scatter",
         mode: "lines",
         name: "Reta tangente",
-        line: {
-          color: "#f59e0b",
-          width: 2,
-          dash: "dash",
-        },
+        line: { color: "#f59e0b", width: 2, dash: "dash" },
         hovertemplate: "Tangente<extra></extra>",
       });
-
       traces.push({
-        x: [tangentData.pointX],
-        y: [tangentData.pointY],
+        x: [tangent.x],
+        y: [tangent.y],
         type: "scatter",
         mode: "text+markers",
         name: "Ponto de tangência",
         text: ["T"],
         textposition: "top right",
-        marker: {
-          color: "#f59e0b",
-          size: 10,
-          line: { color: "#ffffff", width: 1 },
-        },
-        hovertemplate: `x=%{x:.3f}<br>y=%{y:.3f}<br>inclinação=${tangentData.slope.toFixed(
-          3
-        )}<extra></extra>`,
+        marker: { color: "#f59e0b", size: 10, line: { color: "#ffffff", width: 1 } },
+        hovertemplate: `${variable}=%{x:.3f}<br>y=%{y:.3f}<br>inclinação=${tangent.slope.toFixed(3)}<extra></extra>`,
       });
     }
 
     return traces;
-  }, [series, analysis, source, tangentData]);
+  }, [series, resultSeries, resultName, analysis, source, variable, tangent]);
 
-  const yRange = useMemo(() => {
-    return getYRange(
-      series.y,
-      tangentData ? tangentData.lineY.map((value) => Number(value)) : undefined
-    );
-  }, [series.y, tangentData]);
+  const yRange = useMemo(
+    () => getYRange([...series.y, ...(tangent?.lineY ?? [])]),
+    [series.y, tangent]
+  );
 
   const layout: Partial<Layout> = {
     autosize: true,
-    datarevision: `${source}-${interval}-${tangentPoint || ""}`,
     paper_bgcolor: "rgba(0,0,0,0)",
     plot_bgcolor: "rgba(0,0,0,0)",
     font: { color: "#d4d4d8" },
@@ -424,7 +195,7 @@ export function GraphPanel({
         </div>
 
         <div className="rounded-full border border-white/8 bg-white/[0.03] px-4 py-2 text-xs text-zinc-400">
-          Intervalo: {interval}
+          Intervalo: [{minX}, {maxX}]
         </div>
       </div>
 
@@ -433,13 +204,9 @@ export function GraphPanel({
           <div className="flex h-[380px] items-center justify-center px-6 text-center">
             <div>
               <div className="text-sm uppercase tracking-[0.2em] text-yellow-400">
-                Aguardando expressão válida
+                Sem gráfico
               </div>
-              <p className="mt-3 text-sm text-zinc-300">
-                O gráfico aparece automaticamente quando a expressão estiver
-                completa.
-              </p>
-              <p className="mt-2 text-xs text-zinc-500">{series.parseError}</p>
+              <p className="mt-3 text-sm text-zinc-300">{series.parseError}</p>
             </div>
           </div>
         ) : (

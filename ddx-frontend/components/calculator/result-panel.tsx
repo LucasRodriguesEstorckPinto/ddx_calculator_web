@@ -15,6 +15,7 @@ type ResultPanelProps = {
   expression: string;
   selectedOperation: string;
   status: ResultStatus;
+  isStale?: boolean;
   computedResult: string;
   latex: string;
   steps: CalcStep[];
@@ -58,17 +59,19 @@ function AnalysisCard({ label, values }: AnalysisItem) {
 
 function FunctionAnalysis({ analysis }: { analysis: NonNullable<AnalysisResult> }) {
   const items: AnalysisItem[] = [
+    { label: "Domínio", values: analysis.domain },
     { label: "Primeira derivada", values: analysis.first_derivative },
     { label: "Segunda derivada", values: analysis.second_derivative },
     { label: "Pontos críticos (x)", values: analysis.critical_points },
     { label: "Máximos locais", values: analysis.local_maxima },
     { label: "Mínimos locais", values: analysis.local_minima },
-    { label: "Candidatos a inflexão (x)", values: analysis.inflection_candidates },
+    { label: "Pontos de inflexão (x)", values: analysis.inflection_candidates },
     { label: "Intervalos crescentes", values: analysis.increasing_intervals },
     { label: "Intervalos decrescentes", values: analysis.decreasing_intervals },
     { label: "Concavidade para cima", values: analysis.concave_up_intervals },
     { label: "Concavidade para baixo", values: analysis.concave_down_intervals },
     { label: "Assíntotas verticais (x)", values: analysis.vertical_asymptotes },
+    { label: "Descontinuidades removíveis (x)", values: analysis.removable_discontinuities },
   ];
 
   return (
@@ -90,6 +93,7 @@ export function ResultPanel({
   expression,
   selectedOperation,
   status,
+  isStale = false,
   computedResult,
   latex,
   steps,
@@ -123,6 +127,12 @@ export function ResultPanel({
           {MODE_TITLES[mode]}
         </h3>
       </div>
+
+      {isStale && (
+        <p className="mb-5 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-4 text-sm text-yellow-200">
+          A entrada mudou depois deste cálculo. Clique em Calcular para atualizar.
+        </p>
+      )}
 
       <div className="mb-5 rounded-2xl border border-white/8 bg-black/30 p-4">
         <div className="text-sm text-zinc-500">

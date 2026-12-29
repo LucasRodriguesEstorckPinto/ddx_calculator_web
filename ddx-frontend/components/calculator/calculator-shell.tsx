@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Sparkles } from "lucide-react";
 
@@ -25,6 +25,61 @@ import {
 
 const IDLE_MESSAGE = "Ainda não calculado";
 
+type CalculationInput = {
+  mode: CalcMode;
+  operation: string;
+  params: HistoryParams;
+};
+
+/** O resultado guarda a entrada que o gerou, para nunca aparecer ao lado de outra. */
+type Outcome = {
+  status: "success" | "error";
+  input: CalculationInput;
+  result: string;
+  latex: string;
+  steps: CalcStep[];
+  error: string;
+  analysis: AnalysisResult;
+};
+
+function mainVariable(variables: string) {
+  return variables.split(",")[0].trim() || "x";
+}
+
+/** Só os campos que mudam o resultado da operação escolhida. */
+function inputSignature({ mode, operation, params }: CalculationInput) {
+  return JSON.stringify([
+    mode,
+    operation,
+    params.expression,
+    mode === "calc1" && mainVariable(params.variables),
+    operation === "Derivada" && params.derivativeOrder,
+    operation === "Limite" && [params.limitPoint, params.limitDirection],
+    operation === "Reta Tangente" && params.tangentPoint,
+    operation === "Integral" &&
+      params.isDefiniteIntegral && [params.lowerBound, params.upperBound],
+  ]);
+}
+
+function describeError(err: unknown) {
+  if (err instanceof Error) {
+    if (err.message === "TIMEOUT") {
+      return "O backend demorou demais para responder.";
+    }
+    if (err.message.startsWith("HTTP_503")) {
+      return "O servidor está ocupado. Tente novamente em instantes.";
+    }
+    if (err.message.startsWith("HTTP_")) {
+      return `Erro do servidor: ${err.message.replace("HTTP_", "")}`;
+    }
+    if (err.message.startsWith("INVALID_JSON:")) {
+      console.error(err.message);
+      return "O backend respondeu, mas o JSON veio inválido.";
+    }
+  }
+  return "Não foi possível conectar ao backend matemático.";
+}
+
 export function CalculatorShell() {
   const [mode, setMode] = useState<CalcMode>("alglin");
 
@@ -33,13 +88,9 @@ export function CalculatorShell() {
   const [variables, setVariables] = useState("");
 
   const [interval, setIntervalValue] = useState("[-10, 10]");
-  const [result, setResult] = useState(IDLE_MESSAGE);
-  const [latex, setLatex] = useState("");
-  const [steps, setSteps] = useState<CalcStep[]>([]);
-  const [hasResult, setHasResult] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [analysis, setAnalysis] = useState<AnalysisResult>(null);
+  const activeRequest = useRef<AbortController | null>(null);
 
   const [derivativeOrder, setDerivativeOrder] = useState(1);
   const [limitPoint, setLimitPoint] = useState("0");
@@ -50,93 +101,79 @@ export function CalculatorShell() {
   const [lowerBound, setLowerBound] = useState("0");
   const [upperBound, setUpperBound] = useState("1");
 
-  const status = error ? "error" : hasResult ? "success" : "idle";
+  useEffect(() => () => activeRequest.current?.abort(), []);
 
   function resetOutput() {
-    setResult(IDLE_MESSAGE);
-    setLatex("");
-    setSteps([]);
-    setHasResult(false);
-    setError("");
-    setAnalysis(null);
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setLoading(false);
+    setOutcome(null);
   }
 
-  function describeError(err: unknown) {
-    if (err instanceof Error) {
-      if (err.message === "TIMEOUT") {
-        return "O backend demorou demais para responder.";
-      }
-      if (err.message.startsWith("HTTP_503")) {
-        return "O servidor está ocupado. Tente novamente em instantes.";
-      }
-      if (err.message.startsWith("HTTP_")) {
-        return `Erro do servidor: ${err.message.replace("HTTP_", "")}`;
-      }
-      if (err.message.startsWith("INVALID_JSON:")) {
-        console.error(err.message);
-        return "O backend respondeu, mas o JSON veio inválido.";
-      }
-    }
-    return "Não foi possível conectar ao backend matemático.";
-  }
-
-  async function runCalculation(
-    calcMode: CalcMode,
-    operation: string,
-    params: HistoryParams
-  ) {
+  async function runCalculation(input: CalculationInput) {
+    const { mode: calcMode, operation, params } = input;
+    const request = new AbortController();
+    activeRequest.current?.abort();
+    activeRequest.current = request;
     setLoading(true);
-    setError("");
-    setAnalysis(null);
 
+    const failed = (error: string): Outcome => ({
+      status: "error",
+      input,
+      result: "Falha no cálculo",
+      latex: "",
+      steps: [],
+      error,
+      analysis: null,
+    });
+
+    let next: Outcome;
     try {
-      const variable = params.variables.split(",")[0].trim() || "x";
+      const data = await calculateMath(
+        {
+          mode: calcMode,
+          expression: params.expression,
+          operation,
+          variable: mainVariable(params.variables),
+          point: operation === "Reta Tangente" ? params.tangentPoint : params.limitPoint,
+          direction: params.limitDirection,
+          order: params.derivativeOrder,
+          definite_integral: params.isDefiniteIntegral,
+          lower_bound: params.lowerBound,
+          upper_bound: params.upperBound,
+        },
+        request.signal
+      );
+      next = data.success
+        ? {
+            status: "success",
+            input,
+            result: data.result || "Calculado",
+            latex: data.latex,
+            steps: data.steps,
+            error: "",
+            analysis: data.analysis,
+          }
+        : failed(data.error || "Erro ao calcular");
+    } catch (err) {
+      if (request.signal.aborted) return;
+      next = failed(describeError(err));
+    }
 
-      const data = await calculateMath({
-        mode: calcMode,
-        expression: params.expression,
-        operation,
-        variable,
-        point: operation === "Reta Tangente" ? params.tangentPoint : params.limitPoint,
-        direction: params.limitDirection,
-        order: params.derivativeOrder,
-        definite_integral: params.isDefiniteIntegral,
-        lower_bound: params.lowerBound,
-        upper_bound: params.upperBound,
-      });
+    // Outro cálculo, aba ou operação já tomou o lugar deste.
+    if (request.signal.aborted) return;
+    activeRequest.current = null;
+    setLoading(false);
+    setOutcome(next);
 
-      if (!data.success) {
-        setError(data.error || "Erro ao calcular");
-        setResult("Falha no cálculo");
-        setLatex("");
-        setSteps([]);
-        setHasResult(false);
-        setAnalysis(null);
-        return;
-      }
-
-      setResult(data.result || "Calculado");
-      setLatex(data.latex);
-      setSteps(data.steps);
-      setAnalysis(data.analysis);
-      setHasResult(true);
-
+    if (next.status === "success") {
       addHistoryEntry({
         mode: calcMode,
         operation,
         params,
-        result: data.result || "Calculado",
-        latex: data.latex,
+        result: next.result,
+        latex: next.latex,
       });
-    } catch (err) {
-      setError(describeError(err));
-      setResult("Falha no cálculo");
-      setLatex("");
-      setSteps([]);
-      setHasResult(false);
-      setAnalysis(null);
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -154,8 +191,18 @@ export function CalculatorShell() {
     };
   }
 
+  const currentInput: CalculationInput = {
+    mode,
+    operation: selectedOperation,
+    params: currentParams(),
+  };
+  const isStale =
+    outcome !== null &&
+    inputSignature(outcome.input) !== inputSignature(currentInput);
+  const fresh = isStale ? null : outcome;
+
   function handleCalculate() {
-    void runCalculation(mode, selectedOperation, currentParams());
+    if (!loading) void runCalculation(currentInput);
   }
 
   function handleOperationChange(operation: string) {
@@ -202,7 +249,7 @@ export function CalculatorShell() {
     setUpperBound(params.upperBound);
     resetOutput();
 
-    void runCalculation(entry.mode, entry.operation, params);
+    void runCalculation({ mode: entry.mode, operation: entry.operation, params });
   }
 
   return (
@@ -292,33 +339,36 @@ export function CalculatorShell() {
           <div className="space-y-6">
             <ResultPanel
               mode={mode}
-              expression={expression}
+              expression={outcome?.input.params.expression ?? expression}
               selectedOperation={selectedOperation}
-              status={status}
-              computedResult={result}
-              latex={latex}
-              steps={steps}
-              error={error}
-              analysis={analysis}
+              status={outcome?.status ?? "idle"}
+              isStale={isStale}
+              computedResult={outcome?.result ?? IDLE_MESSAGE}
+              latex={outcome?.latex ?? ""}
+              steps={outcome?.steps ?? []}
+              error={outcome?.error ?? ""}
+              analysis={outcome?.analysis}
             />
 
             {mode === "calc1" && (
               <GraphPanel
                 expression={expression}
+                variable={mainVariable(variables)}
                 interval={interval}
-                analysis={analysis}
+                analysis={fresh?.analysis}
+                computedResult={fresh?.status === "success" ? fresh.result : ""}
                 selectedOperation={selectedOperation}
                 tangentPoint={tangentPoint}
               />
             )}
 
             <AiPanel
-              expression={expression}
+              expression={outcome?.input.params.expression ?? expression}
               selectedOperation={selectedOperation}
               result={{
-                computedResult: result,
-                analysis,
-                error,
+                computedResult: outcome?.result ?? IDLE_MESSAGE,
+                analysis: outcome?.analysis ?? null,
+                error: outcome?.error ?? "",
                 mode,
               }}
             />

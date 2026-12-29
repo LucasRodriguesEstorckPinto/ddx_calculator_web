@@ -1,8 +1,11 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { BlockMath, InlineMath } from "react-katex";
+import { InlineMath } from "react-katex";
 import "katex/dist/katex.min.css";
+
+import { MathTex } from "@/components/calculator/math-tex";
+import { toParagraphs } from "@/lib/rich-text";
 
 type AiPanelProps = {
   expression: string;
@@ -10,130 +13,35 @@ type AiPanelProps = {
   result?: unknown;
 };
 
-function cleanAnswer(text: string) {
-  return text
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/\n{3,}/g, "\n\n") 
-    .trim();
-}
-
-function normalizeLatex(text: string) {
-  return cleanAnswer(text)
-    .replace(/\\\[([\s\S]*?)\\\]/g, (_, content) => `@@BLOCK@@${content.trim()}@@ENDBLOCK@@`)
-    .replace(/\\\(([\s\S]*?)\\\)/g, (_, content) => `@@INLINE@@${content.trim()}@@ENDINLINE@@`);
-}
-
-type Segment =
-  | { type: "text"; value: string }
-  | { type: "inline"; value: string }
-  | { type: "block"; value: string };
-
-function parseSegments(text: string): Segment[] {
-  const normalized = normalizeLatex(text);
-  const segments: Segment[] = [];
-
-  const pattern =
-    /@@BLOCK@@([\s\S]*?)@@ENDBLOCK@@|@@INLINE@@([\s\S]*?)@@ENDINLINE@@/g;
-
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(normalized))) {
-    if (match.index > cursor) {
-      segments.push({
-        type: "text",
-        value: normalized.slice(cursor, match.index),
-      });
-    }
-
-    if (match[1] != null) {
-      segments.push({ type: "block", value: match[1].trim() });
-    } else if (match[2] != null) {
-      segments.push({ type: "inline", value: match[2].trim() });
-    }
-
-    cursor = pattern.lastIndex;
-  }
-
-  if (cursor < normalized.length) {
-    segments.push({
-      type: "text",
-      value: normalized.slice(cursor),
-    });
-  }
-
-  return segments;
-}
-
 function LatexRichText({ text }: { text: string }) {
-  const segments = useMemo(() => parseSegments(text), [text]);
-
-  const paragraphs: Array<Array<Segment>> = [];
-  let current: Array<Segment> = [];
-
-  for (const segment of segments) {
-    if (segment.type === "text") {
-      const chunks = segment.value.split("\n\n");
-
-      chunks.forEach((chunk, index) => {
-        if (chunk) {
-          current.push({ type: "text", value: chunk });
-        }
-
-        if (index < chunks.length - 1) {
-          if (current.length > 0) paragraphs.push(current);
-          current = [];
-        }
-      });
-    } else if (segment.type === "block") {
-      if (current.length > 0) {
-        paragraphs.push(current);
-        current = [];
-      }
-      paragraphs.push([segment]);
-    } else {
-      current.push(segment);
-    }
-  }
-
-  if (current.length > 0) {
-    paragraphs.push(current);
-  }
+  const paragraphs = useMemo(() => toParagraphs(text), [text]);
 
   return (
     <div className="space-y-4 text-sm leading-7 text-white/85">
-      {paragraphs.map((paragraph, idx) => {
-        const isBlockOnly =
-          paragraph.length === 1 && paragraph[0]?.type === "block";
-
-        if (isBlockOnly) {
-          return (
-            <div
-              key={idx}
-              className="overflow-x-auto rounded-xl border border-white/5 bg-white/[0.02] px-3 py-3"
-            >
-              <BlockMath math={paragraph[0].value} />
-            </div>
-          );
-        }
-
-        return (
+      {paragraphs.map((paragraph, idx) =>
+        paragraph[0].type === "block" ? (
+          <div
+            key={idx}
+            className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
+          >
+            <MathTex tex={paragraph[0].value} />
+          </div>
+        ) : (
           <p key={idx} className="whitespace-pre-wrap break-words">
-            {paragraph.map((part, partIdx) => {
-              if (part.type === "text") {
-                return <Fragment key={partIdx}>{part.value}</Fragment>;
-              }
-
-              if (part.type === "inline") {
-                return <InlineMath key={partIdx} math={part.value} />;
-              }
-
-              return null;
-            })}
+            {paragraph.map((part, partIdx) =>
+              part.type === "inline" ? (
+                <InlineMath
+                  key={partIdx}
+                  math={part.value}
+                  renderError={() => <code>{part.value}</code>}
+                />
+              ) : (
+                <Fragment key={partIdx}>{part.value}</Fragment>
+              )
+            )}
           </p>
-        );
-      })}
+        )
+      )}
     </div>
   );
 }
@@ -180,7 +88,7 @@ export function AiPanel({
         throw new Error(data?.error || "Falha ao consultar a IA.");
       }
 
-      setAnswer(cleanAnswer(data.text || "Sem resposta."));
+      setAnswer(data.text || "Sem resposta.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro inesperado.");
     } finally {
@@ -206,6 +114,8 @@ export function AiPanel({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           rows={4}
+          maxLength={1000}
+          aria-label="Pergunta para a IA"
           className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white outline-none transition focus:border-[#005EB8]/50"
           placeholder="Ex.: Explique o resultado de forma intuitiva."
         />
